@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 from typing import Optional
+import time
+import random
 from datetime import datetime
 
 # ── Import hardcoded data ──────────────────────────────────────────
@@ -308,7 +310,7 @@ def log_event(payload: EventPayload):
     now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
 
     record = {
-        "id": next_id(ALL_EVENTS),
+        "id": int(time.time() * 1000) * 10 + random.randint(0, 9),
         "project_name": payload.project_name,
         "event_type": payload.event_type,
         "user_id": payload.user_id or "anonymous",
