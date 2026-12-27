@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
@@ -10,6 +11,7 @@ import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from data.events import ALL_EVENTS, INTEGRATION_CONFIG
+from web.page import HTML
 
 # ── App ────────────────────────────────────────────────────────────
 app = FastAPI(
@@ -46,8 +48,14 @@ class EventPayload(BaseModel):
 # ROUTES
 # ══════════════════════════════════════════════════════════════════
 
-@app.get("/")
-def root():
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def dashboard():
+    """Serve the dashboard page. The JSON overview lives at /api."""
+    return HTMLResponse(HTML)
+
+
+@app.get("/api")
+def overview():
     projects_summary = {}
     for e in ALL_EVENTS:
         p = e["project_name"]
@@ -66,7 +74,8 @@ def root():
             "end"   : "2024-01-29"
         },
         "endpoints": {
-            "GET  /"          : "API overview",
+            "GET  /"          : "Dashboard page (HTML)",
+            "GET  /api"       : "API overview (JSON)",
             "GET  /health"    : "Health check",
             "GET  /projects"  : "Connected project status",
             "GET  /events"    : "All collected events",
