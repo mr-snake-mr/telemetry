@@ -41,12 +41,8 @@ JS = r"""/* Telemetry tracker for browser pages.
       metadata: metadata || {}
     });
 
-    if (navigator.sendBeacon && type !== "error") {
-      try {
-        if (navigator.sendBeacon(ENDPOINT, new Blob([body], { type: "application/json" }))) return;
-      } catch (e) {}
-    }
-
+    // fetch with keepalive, not sendBeacon: a JSON Blob makes sendBeacon attempt a
+    // preflight that browsers refuse, and the event is dropped without a word
     fetch(ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
