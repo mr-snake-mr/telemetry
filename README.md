@@ -18,7 +18,8 @@ FastAPI, deployed on Vercel as a single serverless function (`vercel.json` route
 | Route | Purpose |
 |---|---|
 | `POST /log` | ingest one event (`EventPayload`) |
-| `GET /` | service banner |
+| `GET /` | dashboard page (HTML) |
+| `GET /api` | service banner as JSON |
 | `GET /health` | health check |
 | `GET /projects` | projects that have reported |
 | `GET /events` | all events |
@@ -33,6 +34,9 @@ FastAPI, deployed on Vercel as a single serverless function (`vercel.json` route
 |---|---|
 | `api/index.py` | FastAPI app, pydantic request models, route handlers |
 | `data/events.py` | event storage and aggregation |
+| `web/page.py` | generated: the dashboard HTML served at `/` |
+| `app/` | frontend source: React Three Fiber, three.js shaders, GSAP, D3 |
+| `scripts/build_page.py` | inlines `app/dist/index.html` into `web/page.py` |
 | `dashboard.py` | Streamlit dashboard (pandas, plotly) that reads the deployed API |
 | `vercel.json` | build and route configuration |
 
@@ -44,6 +48,17 @@ uvicorn api.index:app --reload
 streamlit run dashboard.py
 ```
 
-## Note
+## Frontend
 
-The deployed root returns the service banner as JSON, not a dashboard. Run `dashboard.py` for the charts.
+The root is a single page: a 3D field where every event is a bar placed by day (X), project lane (Z)
+and latency (Y). Hover or click a bar to open its row; the lens in section 01 pins one project; the
+brush in section 02 fences a latency range. Everything reads the JSON routes above.
+
+Rebuild after editing `app/src`:
+
+```
+cd app && npm install && npm run build
+cd .. && python scripts/build_page.py
+```
+
+`dashboard.py` is the older Streamlit view and still works locally against the deployed API.

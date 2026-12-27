@@ -4,3 +4,7 @@ __pycache__/
 .env
 .vercel
 venv/
+node_modules/
+app/node_modules/
+app/dist/
+*.mp4
