@@ -20,7 +20,7 @@ import urllib.request
 
 KEY = "telemetry:events"
 NTFY = "https://ntfy.sh/"
-TOPIC = os.environ.get("TELEMETRY_TOPIC", "telemetry-black-mrsm-9f2c")
+TOPIC = os.environ.get("TELEMETRY_TOPIC", "telemetry-black-mrsm-ledger-7q2")
 
 _MEMORY = []
 _LOADED = False

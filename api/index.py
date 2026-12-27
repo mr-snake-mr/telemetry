@@ -331,9 +331,9 @@ def log_event(payload: EventPayload):
         "stored": stored,
         "persisted": persisted,
         "backend": backend,
-        "note": (
-            "Written to Upstash Redis"
-            if persisted
-            else "Kept in this process only. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN to keep it across restarts."
-        ),
+        "note": {
+            "upstash": "Written to Upstash Redis",
+            "ntfy": "Written to the ntfy rolling window (about twelve hours)",
+            "memory": "Kept in this process only; set Upstash env vars to persist",
+        }.get(backend, backend),
     }
