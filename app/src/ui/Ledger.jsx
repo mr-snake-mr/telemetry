@@ -55,7 +55,7 @@ export default function Ledger({ events, isVisible, hoveredId, selectedId, onHov
                     onMouseLeave={() => onHover(null)}
                     onClick={() => onSelect(e.id)}
                   >
-                    <td className="num">{String(e.id).padStart(2, '0')}</td>
+                    <td className="num">{(String(e.id).length > 4 ? String(e.id).slice(-4) : String(e.id).padStart(2, '0'))}</td>
                     <td>{stamp(e.timestamp)}</td>
                     <td>
                       <i className="lane" style={{ background: meta.color }} aria-hidden="true" />

@@ -40,7 +40,7 @@ export default function Inspector({ event, onClose }) {
   return (
     <aside className="inspector pe" ref={panel} aria-label="Selected event">
       <header className="insp-head">
-        <span>EVENT {String(event.id).padStart(2, '0')}</span>
+        <span>EVENT {(String(event.id).length > 4 ? String(event.id).slice(-4) : String(event.id).padStart(2, '0'))}</span>
         <button type="button" onClick={onClose} aria-label="Close inspector">
           CLOSE 
         </button>
