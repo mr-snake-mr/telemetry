@@ -6,24 +6,27 @@ lands here, in one of three backends, picked at call time:
 1. Upstash Redis, when UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are set.
    Durable, ordered, no expiry.
 2. A public ntfy.sh topic, when no Redis is configured. No signup needed, but ntfy
-   only keeps messages for about twelve hours, so this is a rolling window.
-3. Process memory, when neither of the above answers. Lost on a cold start.
+   keeps messages for roughly twelve hours, so this is a rolling window.
+3. Process memory, when neither answers. Lost on a cold start.
 
-The dashboard reads seed rows plus whatever this store returns, so a freshly
-posted event shows up on the next page load.
+Reads refresh from the backend on every call (with a two second cache so a burst of
+requests costs one round trip), which matters because a serverless instance is warm
+for a while and would otherwise serve a stale list.
 """
 
 import json
 import os
+import time
 import urllib.parse
 import urllib.request
 
 KEY = "telemetry:events"
 NTFY = "https://ntfy.sh/"
 TOPIC = os.environ.get("TELEMETRY_TOPIC", "telemetry-black-mrsm-ledger-7q2")
+CACHE_SECONDS = 2.0
 
 _MEMORY = []
-_LOADED = False
+_LAST_READ = 0.0
 
 
 def _upstash():
@@ -90,42 +93,45 @@ def _ntfy_read():
     return unique
 
 
-def _load():
-    global _LOADED
-    if _LOADED:
+def _refresh(force=False):
+    """Re-read the backend at most every CACHE_SECONDS, so warm instances stay current."""
+    global _MEMORY, _LAST_READ
+    now = time.time()
+    if not force and _LAST_READ and (now - _LAST_READ) < CACHE_SECONDS:
         return
-    _LOADED = True
+    _LAST_READ = now
 
     if _upstash():
         items = _redis("LRANGE", KEY, "0", "-1")
+        records = []
         if isinstance(items, list):
             for raw in items:
                 try:
-                    _MEMORY.append(json.loads(raw))
+                    records.append(json.loads(raw))
                 except Exception:
                     continue
-        return
-
-    for record in _ntfy_read():
-        _MEMORY.append(record)
+        _MEMORY = records
+    else:
+        _MEMORY = _ntfy_read()
 
 
 def all_events(seed):
     """Seed rows first, then posted events, oldest first."""
-    _load()
+    _refresh()
     return list(seed) + [dict(e) for e in _MEMORY]
 
 
 def next_id(seed):
-    _load()
+    _refresh(force=True)
     ids = [int(e.get("id", 0)) for e in list(seed) + _MEMORY]
     return (max(ids) if ids else 0) + 1
 
 
 def append_event(record):
     """Store the record. Returns (stored, persisted, backend)."""
-    _load()
+    _refresh(force=True)
     _MEMORY.append(record)
+    _LAST_READ = time.time()
 
     if _upstash():
         ok = _redis("RPUSH", KEY, json.dumps(record)) is not None
