@@ -66,10 +66,28 @@ export function summarize(e) {
 }
 
 // Place each event in the scene: X = day of the month, Z = project lane, Y = latency.
+const EXTRA_COLORS = ['#F2A33C', '#5C7CFA', '#9B8CFF', '#3DDC84', '#FF6B6B']
+const EXTRA_LANES = [5.4, 8.1, 10.8, 13.5, 16.2]
+
+let extraCount = 0
+
+export function registerProject(name) {
+  if (PROJECTS[name]) return PROJECTS[name]
+  const slot = extraCount % EXTRA_COLORS.length
+  extraCount += 1
+  PROJECTS[name] = {
+    label: String(name).replace(/_/g, ' ').toUpperCase(),
+    code: String(name).slice(0, 3).toUpperCase(),
+    color: EXTRA_COLORS[slot],
+    lane: EXTRA_LANES[slot]
+  }
+  return PROJECTS[name]
+}
+
 export function spatialize(events) {
   const slots = {}
   return events.map((e) => {
-    const meta = metaOf(e.project_name)
+    const meta = registerProject(e.project_name)
     const day = dayOf(e.timestamp)
     const key = e.project_name + ':' + day
     const slot = (slots[key] = (slots[key] || 0) + 1) - 1
