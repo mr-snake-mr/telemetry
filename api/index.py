@@ -318,7 +318,7 @@ def log_event(payload: EventPayload):
         "metadata": payload.metadata or {},
     }
 
-    stored, persisted = append_event(record)
+    stored, persisted, backend = append_event(record)
 
     return {
         "message": "Event received",
@@ -329,9 +329,9 @@ def log_event(payload: EventPayload):
         "status": record["status"],
         "timestamp": record["timestamp"],
         "stored": stored,
-        "persisted": persisted,
+        "persisted": persisted,`n        "backend": backend,
         "note": (
-            "Written to Redis (UPSTASH)"
+            "Written to Upstash Redis"
             if persisted
             else "Kept in this process only. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN to keep it across restarts."
         ),
