@@ -329,7 +329,8 @@ def log_event(payload: EventPayload):
         "status": record["status"],
         "timestamp": record["timestamp"],
         "stored": stored,
-        "persisted": persisted,`n        "backend": backend,
+        "persisted": persisted,
+        "backend": backend,
         "note": (
             "Written to Upstash Redis"
             if persisted
