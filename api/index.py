@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
@@ -11,7 +11,9 @@ import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from data.events import ALL_EVENTS, INTEGRATION_CONFIG
+from data.store import all_events, append_event, next_id, persistent
 from web.page import HTML
+from web.tracker import JS as TRACKER_JS
 
 # ── App ────────────────────────────────────────────────────────────
 app = FastAPI(
@@ -54,10 +56,16 @@ def dashboard():
     return HTMLResponse(HTML)
 
 
+@app.get("/t.js", include_in_schema=False)
+def tracker():
+    """Browser tracker: one script tag per page."""
+    return Response(content=TRACKER_JS, media_type="application/javascript", headers={"Cache-Control": "public, max-age=600"})
+
+
 @app.get("/api")
 def overview():
     projects_summary = {}
-    for e in ALL_EVENTS:
+    for e in all_events(ALL_EVENTS):
         p = e["project_name"]
         if p not in projects_summary:
             projects_summary[p] = 0
@@ -67,7 +75,7 @@ def overview():
         "service"                : "Unified Telemetry Ingestion API",
         "version"                : "2.0.0",
         "status"                 : "operational ✅",
-        "total_events_collected" : len(ALL_EVENTS),
+        "total_events_collected" : len(all_events(ALL_EVENTS)),
         "events_per_project"     : projects_summary,
         "collection_period"      : {
             "start" : "2024-01-02",
@@ -90,9 +98,9 @@ def overview():
 
 @app.get("/health")
 def health():
-    total    = len(ALL_EVENTS)
-    success  = sum(1 for e in ALL_EVENTS if e["status"] == "success")
-    failures = sum(1 for e in ALL_EVENTS if e["status"] == "failure")
+    total    = len(all_events(ALL_EVENTS))
+    success  = sum(1 for e in all_events(ALL_EVENTS) if e["status"] == "success")
+    failures = sum(1 for e in all_events(ALL_EVENTS) if e["status"] == "failure")
 
     return {
         "status"             : "healthy ✅",
@@ -139,7 +147,7 @@ def get_all_events(
     status  : Optional[str] = None,
     limit   : int           = 50
 ):
-    data = ALL_EVENTS
+    data = all_events(ALL_EVENTS)
 
     if project:
         data = [e for e in data if e["project_name"] == project]
@@ -156,7 +164,7 @@ def get_all_events(
 @app.get("/events/url_shortener")
 def url_shortener_events(status: Optional[str] = None):
     data = [
-        e for e in ALL_EVENTS
+        e for e in all_events(ALL_EVENTS)
         if e["project_name"] == "url_shortener"
     ]
     if status:
@@ -179,7 +187,7 @@ def url_shortener_events(status: Optional[str] = None):
 @app.get("/events/freshness_indicator")
 def freshness_events(status: Optional[str] = None):
     data = [
-        e for e in ALL_EVENTS
+        e for e in all_events(ALL_EVENTS)
         if e["project_name"] == "freshness_indicator"
     ]
     if status:
@@ -213,7 +221,7 @@ def freshness_events(status: Optional[str] = None):
 @app.get("/events/rag_qa")
 def rag_events(status: Optional[str] = None):
     data = [
-        e for e in ALL_EVENTS
+        e for e in all_events(ALL_EVENTS)
         if e["project_name"] == "rag_qa"
     ]
     if status:
@@ -261,7 +269,7 @@ def summary():
         "event_types" : {}
     })
 
-    for e in ALL_EVENTS:
+    for e in all_events(ALL_EVENTS):
         p  = e["project_name"]
         et = e["event_type"]
 
@@ -296,17 +304,35 @@ def summary():
 
 @app.post("/log")
 def log_event(payload: EventPayload):
-    """
-    Ingestion endpoint — connected projects POST events here.
-    In production writes to PostgreSQL.
-    """
+    """Ingestion endpoint. A project posts one event per action."""
+    now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+    record = {
+        "id": next_id(ALL_EVENTS),
+        "project_name": payload.project_name,
+        "event_type": payload.event_type,
+        "user_id": payload.user_id or "anonymous",
+        "timestamp": payload.timestamp or now,
+        "latency_ms": float(payload.latency_ms or 0.0),
+        "status": payload.status,
+        "metadata": payload.metadata or {},
+    }
+
+    stored, persisted = append_event(record)
+
     return {
-        "message"    : "Event received ✅",
-        "event_id"   : f"evt_{datetime.utcnow().strftime('%Y%m%d%H%M%S')}",
-        "project"    : payload.project_name,
-        "event_type" : payload.event_type,
-        "status"     : payload.status,
-        "timestamp"  : payload.timestamp
-                       or datetime.utcnow().isoformat(),
-        "note"       : "Queued for ETL pipeline processing"
+        "message": "Event received",
+        "event_id": "evt_%06d" % record["id"],
+        "id": record["id"],
+        "project": record["project_name"],
+        "event_type": record["event_type"],
+        "status": record["status"],
+        "timestamp": record["timestamp"],
+        "stored": stored,
+        "persisted": persisted,
+        "note": (
+            "Written to Redis (UPSTASH)"
+            if persisted
+            else "Kept in this process only. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN to keep it across restarts."
+        ),
     }
