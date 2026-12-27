@@ -1,5 +1,14 @@
 # Telemetry - unified project analytics
 
+<p align="center">
+  <a href="https://telemetry-black.vercel.app/"><img src="https://img.shields.io/badge/LIVE_API-OPEN_THE_ENDPOINTS-00E676?style=for-the-badge&amp;labelColor=043C2A&amp;logo=googlechrome&amp;logoColor=white" alt="Open the live live_api" height="46"></a>
+</p>
+
+<h3 align="center"><a href="https://telemetry-black.vercel.app/">&#9654; Live API: telemetry-black.vercel.app</a></h3>
+
+<p align="center"><sub>The root route returns a JSON service banner; the query routes are listed below.</sub></p>
+
+
 One ingestion endpoint and one query surface for the projects on this account: the URL shortener, the freshness indicator and the RAG question-answering engine.
 
 ## API
